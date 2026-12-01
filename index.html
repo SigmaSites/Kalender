@@ -57,7 +57,6 @@
             /* --- Kalender-Logik & Steuerung --- */
             --kalender-monat:    12;        /* Zielmonat: 12 = Dezember */
             --test-modus:        "aus";     /* "an" = Datumssperre deaktiviert | "aus" = aktive Datumsprüfung */
-            --mischen:           "nein";    /* "nein" = feste Sortierung 1 bis 24 */
             --rotate-full:       180deg;
             --rotate-empty:      360deg;
         }
@@ -279,15 +278,14 @@
         /* ---------------------------------------------------------------------
            2. INHALTE DER 24 TÜRCHEN (DATEN-OBJEKT)
            ---------------------------------------------------------------------
-           Regel für die Öffnungslogik:
-           - Nur Türchen mit einem nicht-leeren String gelten als "befüllt"
-             und bleiben beim Anklicken auf der Rückseite (180°) geöffnet.
-           - Alle leeren Einträge ("") sind verschlossen und führen bei jedem
-             Klick eine volle 360°-Drehung aus.
+           Automatische Füllungserkennung:
+           - String / Zahl: gilt als befüllt, wenn nach .trim() Zeichen vorhanden sind.
+           - Array / Objekt: gilt als befüllt, sobald mindestens ein Wert nicht leer ist.
+           - Leerer String "", null, undefined oder nur Leerzeichen: gilt als leer.
            --------------------------------------------------------------------- */
         var KALENDER_INHALTE = {
             1:  "Indien",
-            2:  "aaa",
+            2:  "",
             3:  "",
             4:  "",
             5:  "",
@@ -312,6 +310,28 @@
             24: ""
         };
 
+        function extrahiereInhalt(wert) {
+            if (wert === null || wert === undefined) return "";
+            if (typeof wert === "string" || typeof wert === "number") {
+                return String(wert).trim();
+            }
+            if (Array.isArray(wert)) {
+                return wert.map(extrahiereInhalt).filter(Boolean).join(" – ").trim();
+            }
+            if (typeof wert === "object") {
+                return Object.keys(wert)
+                    .map(function (schluessel) { return extrahiereInhalt(wert[schluessel]); })
+                    .filter(Boolean)
+                    .join(" – ")
+                    .trim();
+            }
+            return "";
+        }
+
+        function istTuerBefuellt(tag) {
+            return extrahiereInhalt(KALENDER_INHALTE[tag]).length > 0;
+        }
+
         /* ---------------------------------------------------------------------
            3. DATUMS- & FÜLLUNGSPRÜFUNG SOWIE SPEICHERSTAND (LOCALSTORAGE)
            --------------------------------------------------------------------- */
@@ -319,10 +339,8 @@
         var aktuellerMonat = heute.getMonth() + 1;
         var aktuellerTag   = heute.getDate();
 
-        // Prüft, ob das Türchen sowohl befüllt als auch zeitlich freigeschaltet ist
         function darfOeffnen(tag) {
-            var inhalt = (KALENDER_INHALTE[tag] || "").trim();
-            if (!inhalt) return false;
+            if (!istTuerBefuellt(tag)) return false;
             if (TEST_MODUS) return true;
             if (aktuellerMonat !== ZIEL_MONAT) return false;
             return tag <= aktuellerTag;
@@ -353,20 +371,25 @@
 
         for (var tag = 1; tag <= 24; tag++) {
             (function (aktuellerTuerTag) {
-                var inhalt = (KALENDER_INHALTE[aktuellerTuerTag] || "").trim();
+                var befuellt = istTuerBefuellt(aktuellerTuerTag);
+                var inhalt   = extrahiereInhalt(KALENDER_INHALTE[aktuellerTuerTag]);
 
                 // Äußere 3D-Kachel
                 var kachel = document.createElement("div");
                 kachel.className = "door";
                 kachel.setAttribute("role", "button");
                 kachel.setAttribute("tabindex", "0");
-                kachel.setAttribute("aria-label", "Türchen " + aktuellerTuerTag);
+                kachel.setAttribute("data-filled", befuellt ? "true" : "false");
+                kachel.setAttribute(
+                    "aria-label",
+                    "Türchen " + aktuellerTuerTag + (befuellt ? "" : " (noch leer)")
+                );
 
                 // Drehbares Innenelement
                 var inner = document.createElement("div");
                 inner.className = "door-inner";
 
-                // Vorderseite: Nur die Zahl (ohne Untertitel)
+                // Vorderseite: Nur die Zahl
                 var front = document.createElement("div");
                 front.className = "door-front";
 
@@ -399,19 +422,24 @@
                     kachel.classList.add("opened");
                 }
 
-                // Klick-Interaktion:
-                // - Befüllt & freigeschaltet -> 180°-Klappdrehung (Auf/Zu) direkt auf der Kachel
-                // - Verschlossen / Leer -> 360°-Drehung um die eigene Achse
-                kachel.addEventListener("click", function () {
+                function handleAktivierung() {
                     if (darfOeffnen(aktuellerTuerTag)) {
                         var istJetztOffen = kachel.classList.toggle("opened");
                         geoeffneteTueren[aktuellerTuerTag] = istJetztOffen;
                         speichereGeoeffneteTueren(geoeffneteTueren);
                     } else {
-                        // 360°-Animation neu auslösen
+                        kachel.classList.remove("opened");
                         kachel.classList.remove("spin-360");
-                        void kachel.offsetWidth; // Reflow erzwingen, damit Animation bei jedem Klick startet
+                        void kachel.offsetWidth;
                         kachel.classList.add("spin-360");
+                    }
+                }
+
+                kachel.addEventListener("click", handleAktivierung);
+                kachel.addEventListener("keydown", function (event) {
+                    if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        handleAktivierung();
                     }
                 });
 
