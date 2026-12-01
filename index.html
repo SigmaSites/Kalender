@@ -69,6 +69,7 @@
             min-height: 100vh;
         }
 
+        /* Kopfbereich mit Titel und Untertitel */
         header {
             text-align: center;
             max-width: 800px;
@@ -88,6 +89,7 @@
             font-size: 1rem;
         }
 
+        /* Fehler-Banner (wird über :empty automatisch ausgeblendet, wenn leer) */
         .fehler {
             max-width: 1100px;
             margin: 0 auto 20px;
@@ -104,6 +106,10 @@
 
         /* =======================================================================
            ABSCHNITT A3: RESPONSIVES KALENDER-RASTER (CSS GRID)
+           -----------------------------------------------------------------------
+           Nutzt repeat(auto-fit, minmax(...)), um sich ohne starre Breakpoints
+           automatisch an Desktop (6x4), Tablet (4x6) und Smartphone (2x12)
+           anzupassen.
            ======================================================================= */
         .calendar-grid {
             display: grid;
@@ -113,6 +119,7 @@
             margin: 0 auto;
         }
 
+        /* Einzelne Türchen-Kachel */
         .door {
             aspect-ratio: 1 / 1;
             border-radius: 14px;
@@ -137,12 +144,14 @@
             box-shadow: 0 12px 24px rgba(0, 0, 0, 0.35);
         }
 
+        /* Türchen-Nummer (1 bis 24) */
         .door-number {
             font-size: 2.4rem;
             font-weight: 800;
             line-height: 1;
         }
 
+        /* Kleiner Status-Hinweis unter der Zahl */
         .door-status {
             margin-top: 8px;
             font-size: 0.78rem;
@@ -150,6 +159,7 @@
             text-align: center;
         }
 
+        /* Zustand: Bereits geöffnetes Türchen */
         .door.opened {
             background-color: var(--door-open);
             border: 2px solid var(--door-border);
@@ -163,12 +173,13 @@
 
         .door.opened .door-preview {
             margin-top: 6px;
-            font-size: 0.95rem;
+            font-size: 0.9rem;
             font-weight: 700;
             text-align: center;
             overflow: hidden;
         }
 
+        /* Wackel-Animation, wenn ein noch gesperrtes Türchen angeklickt wird */
         @keyframes shake {
             0%, 100% { transform: translateX(0); }
             25%      { transform: translateX(-6px); }
@@ -224,22 +235,19 @@
 
         .modal-title {
             margin: 0 0 12px;
-            font-size: 1.8rem;
+            font-size: 1.5rem;
             color: var(--door-closed);
         }
 
         .modal-text {
             margin: 0 0 20px;
-            font-size: 1.05rem;
+            font-size: 1.15rem;
             line-height: 1.55;
-        }
-
-        .modal-text:empty {
-            display: none;
+            min-height: 1.5em;
         }
 
         .modal-link {
-            display: inline-block;
+            display: none;
             margin-bottom: 18px;
             padding: 10px 18px;
             background: var(--door-border);
@@ -265,6 +273,7 @@
             background: #cbd5e1;
         }
 
+        /* Smartphone-Feinanpassung */
         @media (max-width: 500px) {
             header h1 { font-size: 1.6rem; }
             .calendar-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
@@ -274,10 +283,10 @@
 <body>
 
     <!-- =======================================================================
-         ABSCHNITT B: HTML-STRUKTUR (KOPF, RASTER & MODAL-POPUP)
+         ABSCHNITT B: HTML-STRUKTUR (KOPFBEREICH, RASTER & POPUP-MODAL)
          ======================================================================= -->
     <header>
-        <h1>🎄 Digitaler Adventskalender</h1>
+        <h1>Digitaler Adventskalender</h1>
         <p id="status-info">Klicke auf das heutige Türchen, um deine Überraschung zu öffnen.</p>
     </header>
 
@@ -295,11 +304,10 @@
     </div>
 
     <!-- =======================================================================
-         ABSCHNITT C: KALENDER-INHALTE (DEKLARATIVE DATENPFLEGE)
+         ABSCHNITT C: INHALTE DER 24 TÜRCHEN (DEKLARATIVER DATENSPEICHER)
          -----------------------------------------------------------------------
-         Format: Tag | Überschrift | Nachricht (optional) | Link (optional)
-         Aktuell ist nur Türchen 1 mit "Indien" befüllt; alle übrigen Türchen
-         (2 bis 24) sind bewusst leer gehalten.
+         Format: Tag | Überschrift | Nachricht | Optionaler Link (URL)
+         Hinter Türchen 1 steht "Indien", alle übrigen Türchen (2–24) sind leer.
          ======================================================================= -->
     <script type="text/plain" id="kalender-daten">
 1  | Indien | |
@@ -329,7 +337,7 @@
     </script>
 
     <!-- =======================================================================
-         ABSCHNITT D: ANWENDUNGSLOGIK (JAVASCRIPT)
+         ABSCHNITT D: PROGRAMMLOGIK (VANILLA JAVASCRIPT)
          ======================================================================= -->
     <script>
     (function () {
@@ -354,8 +362,8 @@
            2. DATUMSLOGIK & SPEICHERSTAND (LOCALSTORAGE)
            --------------------------------------------------------------------- */
         var heute = new Date();
-        var aktuellerMonat = heute.getMonth() + 1;
-        var aktuellerTag   = heute.getDate();
+        var aktuellerMonat = heute.getMonth() + 1; // getMonth() liefert 0–11, daher +1
+        var aktuellerTag   = heute.getDate();      // Tag im Monat (1–31)
 
         if (TEST_MODUS) {
             document.getElementById("status-info").textContent =
@@ -379,7 +387,9 @@
         function speichereGeoeffneteTueren(statusObjekt) {
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(statusObjekt));
-            } catch (e) {}
+            } catch (e) {
+                // Ignorieren, falls LocalStorage gesperrt ist
+            }
         }
 
         var geoeffneteTueren = ladeGeoeffneteTueren();
@@ -393,13 +403,13 @@
         rohText.split("
 ").forEach(function (zeile, index) {
             zeile = zeile.trim();
-            if (!zeile || zeile[0] === "#" || zeile.slice(0, 2) === "//") return;
+            if (!zeile || zeile.charAt(0) === "#" || zeile.slice(0, 2) === "//") return;
 
             var spalten = zeile.split("|").map(function (s) { return s.trim(); });
             var tag = parseInt(spalten[0], 10);
 
             if (isNaN(tag) || tag < 1 || tag > 24) {
-                fehlerListe.push("Zeile " + (index + 1) + ": Ungültige Türchen-Nummer („" + spalten[0] + "“).");
+                fehlerListe.push("Zeile " + (index + 1) + ": Ungültige Türchen-Nummer.");
                 return;
             }
 
@@ -420,7 +430,7 @@
         }
 
         /* ---------------------------------------------------------------------
-           4. MISCHEN DER TÜRCHEN (FISHER-YATES-ALGORITHMUS)
+           4. ZUFÄLLIGES MISCHEN DER TÜRCHEN (FISHER-YATES-ALGORITHMUS)
            --------------------------------------------------------------------- */
         if (MISCHEN) {
             for (var i = tuerenListe.length - 1; i > 0; i--) {
@@ -442,8 +452,11 @@
 
         function oeffneModal(daten) {
             modalDayEl.textContent   = daten.tag + ". Dezember";
-            modalTitleEl.textContent = daten.titel || "Leer";
+            modalTitleEl.textContent = daten.titel;
             modalTextEl.textContent  = daten.text;
+
+            modalTitleEl.style.display = daten.titel ? "block" : "none";
+            modalTextEl.style.display  = daten.text  ? "block" : "none";
 
             if (daten.link) {
                 modalLinkEl.href = daten.link;
@@ -479,7 +492,7 @@
 
                 var nr = document.createElement("div");
                 nr.className = "door-number";
-                nr.textContent = "★ " + daten.tag;
+                nr.textContent = daten.tag;
                 kachel.appendChild(nr);
 
                 if (daten.titel) {
