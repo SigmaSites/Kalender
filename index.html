@@ -19,22 +19,19 @@
             - CSS3:  CSS Custom Properties (:root) zur zentralen Steuerung,
                      CSS Grid für das responsive Raster sowie 3D-Transforms
                      (perspective, preserve-3d, rotateY) für den Dreheffekt.
-            - Vanilla JavaScript (ES5/ES6): DOM-Generierung, Datums-Validierung
+            - Vanilla JavaScript (ES5/ES6): DOM-Generierung, Füllungsprüfung
               und 360°/180°-Animationssteuerung.
 
          3. INTERAKTIONS- & SPERRKONZEPT:
             - Sortierung: Geordnete Reihenfolge von Türchen 1 bis 24 (kein Zufall).
             - Kein LocalStorage: Bei jedem Laden der Seite entscheidet allein das
-              heutige Datum, welche Türchen geöffnet sind (z. B. am 7.12. sind die
-              Türchen 1 bis 7 geöffnet, sofern sie befüllt sind).
-            - Öffnungsbedingung: Ein Türchen lässt sich nur öffnen (180°-Drehung
-              auf die Rückseite), wenn sowohl das Dezember-Datum erreicht ist ALS
-              AUCH ein Inhalt im Daten-Objekt hinterlegt wurde. Ein geöffnetes
-              Türchen bleibt geöffnet und klappt nicht mehr zu.
-            - 360°-Drehung bei verschlossenen Türchen: Klickt man auf ein leeres
-              oder noch nicht erreichtes Türchen, führt es eine vollständige
-              360°-Drehung um die eigene Achse aus und kehrt auf die geschlossene
-              Vorderseite zurück.
+              heutige Datum, welche Türchen bereits geöffnet sind (z. B. am 7.12.
+              sind die Türchen 1 bis 7 geöffnet, sofern sie befüllt sind).
+            - Befüllte Türchen: Jedes Türchen mit Inhalt dreht sich bei jedem Klick
+              um 180° (aufklappen auf die Rückseite, beim nächsten Klick wieder zu).
+            - 360°-Drehung bei leeren Türchen: Klickt man auf ein Türchen ohne
+              Inhalt, führt es eine vollständige 360°-Drehung um die eigene Achse
+              aus und kehrt auf die geschlossene Vorderseite zurück.
             - Reduzierte UI: Auf den Türchen steht ausschließlich die Zahl (1–24);
               auf ein zusätzliches Modal-Pop-up wird bewusst verzichtet, da der
               Inhalt direkt auf der Rückseite des gedrehten Türchens erscheint.
@@ -59,7 +56,7 @@
 
             /* --- Kalender-Logik & Steuerung --- */
             --kalender-monat:    12;        /* Zielmonat: 12 = Dezember */
-            --test-modus:        "aus";     /* "an" = Datumssperre deaktiviert | "aus" = aktive Datumsprüfung */
+            --test-modus:        "aus";     /* "an" = alle befüllten Türchen beim Laden offen | "aus" = Datum entscheidet */
             --rotate-full:       180deg;
             --rotate-empty:      360deg;
         }
@@ -150,7 +147,7 @@
             transform: rotateY(var(--rotate-full));
         }
 
-        /* Zustand 2: Verschlossenes/leeres Türchen dreht sich komplett um 360° */
+        /* Zustand 2: Leeres Türchen dreht sich komplett um 360° */
         @keyframes spin360 {
             0%   { transform: rotateY(0deg); }
             100% { transform: rotateY(var(--rotate-empty)); }
@@ -256,7 +253,7 @@
 
     <footer>
         <span>Projektdokumentation:</span> Digitaler Adventskalender (HTML5, CSS3 3D-Transforms &amp; Vanilla JavaScript) &middot;
-        Geordnete Sortierung (1–24) &middot; 360°-Drehung bei verschlossenen Türchen &middot; Öffnungsstatus richtet sich bei jedem Laden nach dem Datum.
+        Geordnete Sortierung (1–24) &middot; 180°-Drehung bei befüllten, 360°-Drehung bei leeren Türchen &middot; Beim Laden richtet sich der Öffnungsstatus nach dem Datum.
     </footer>
 
     <!-- =========================================================================
@@ -335,17 +332,18 @@
         }
 
         /* ---------------------------------------------------------------------
-           3. DATUMSPRÜFUNG (KEIN LOCALSTORAGE)
+           3. DATUMSPRÜFUNG FÜR DEN LADEZUSTAND (KEIN LOCALSTORAGE)
            ---------------------------------------------------------------------
-           Bei jedem Laden entscheidet das heutige Datum, welche Türchen offen sind.
-           Beispiel: 7.12. -> Türchen 1 bis 7 sind geöffnet (sofern befüllt).
+           Bei jedem Laden entscheidet das heutige Datum, welche befüllten Türchen
+           schon offen sind. Beispiel: 7.12. -> Türchen 1 bis 7 sind geöffnet.
+           Per Klick lässt sich jedes befüllte Türchen jederzeit öffnen.
            --------------------------------------------------------------------- */
         var heute          = new Date();
         var aktuellerMonat = heute.getMonth() + 1;
         var aktuellerTag   = heute.getDate();
 
-        function darfOeffnen(tag) {
-            if (!istTuerBefuellt(tag)) return false;   // leer -> nie öffnen
+        function istBeimLadenOffen(tag) {
+            if (!istTuerBefuellt(tag)) return false;
             if (TEST_MODUS) return true;
             if (aktuellerMonat !== ZIEL_MONAT) return false;
             return tag <= aktuellerTag;
@@ -404,17 +402,17 @@
                 inner.appendChild(back);
                 kachel.appendChild(inner);
 
-                // Beim Laden: alle erlaubten Türchen sind direkt geöffnet
-                if (darfOeffnen(aktuellerTuerTag)) {
+                // Beim Laden: befüllte Türchen bis zum heutigen Tag sind direkt offen
+                if (istBeimLadenOffen(aktuellerTuerTag)) {
                     kachel.classList.add("opened");
                 }
 
                 function handleAktivierung() {
-                    if (darfOeffnen(aktuellerTuerTag)) {
-                        // Öffnen ist dauerhaft – kein Zuklappen
-                        kachel.classList.add("opened");
+                    if (befuellt) {
+                        // Befülltes Türchen: bei jedem Klick 180°-Drehung (auf <-> zu)
+                        kachel.classList.toggle("opened");
                     } else {
-                        // Leer oder noch nicht dran -> 360°-Drehung
+                        // Leeres Türchen: einmal komplett um 360° drehen
                         kachel.classList.remove("spin-360");
                         void kachel.offsetWidth;
                         kachel.classList.add("spin-360");
