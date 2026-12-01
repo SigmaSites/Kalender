@@ -18,7 +18,7 @@
             - HTML5: Semantisches Grundgerüst und deklarativer Datenspeicher.
             - CSS3:  CSS Custom Properties (:root) zur Konfiguration, CSS Grid
                      für das responsive 24er-Raster sowie Keyframe-Animationen.
-            - Vanilla JavaScript (ES5/ES6): DOM-Generierung, Datums-Validierung,
+            - Vanilla JavaScript: DOM-Generierung, Datums-Validierung,
               LocalStorage-Persistenz und Event-Handling ohne externe Bibliotheken.
 
          3. AUFBAU DER DATEI:
@@ -69,7 +69,6 @@
             min-height: 100vh;
         }
 
-        /* Kopfbereich mit Titel und Untertitel */
         header {
             text-align: center;
             max-width: 800px;
@@ -89,7 +88,6 @@
             font-size: 1rem;
         }
 
-        /* Fehler-Banner (wird über :empty automatisch ausgeblendet, wenn leer) */
         .fehler {
             max-width: 1100px;
             margin: 0 auto 20px;
@@ -106,10 +104,6 @@
 
         /* =======================================================================
            ABSCHNITT A3: RESPONSIVES KALENDER-RASTER (CSS GRID)
-           -----------------------------------------------------------------------
-           Nutzt repeat(auto-fit, minmax(...)), um sich ohne starre Breakpoints
-           automatisch an Desktop (6x4), Tablet (4x6) und Smartphone (2x12)
-           anzupassen.
            ======================================================================= */
         .calendar-grid {
             display: grid;
@@ -119,7 +113,6 @@
             margin: 0 auto;
         }
 
-        /* Einzelne Türchen-Kachel */
         .door {
             aspect-ratio: 1 / 1;
             border-radius: 14px;
@@ -144,14 +137,12 @@
             box-shadow: 0 12px 24px rgba(0, 0, 0, 0.35);
         }
 
-        /* Türchen-Nummer (1 bis 24) */
         .door-number {
             font-size: 2.4rem;
             font-weight: 800;
             line-height: 1;
         }
 
-        /* Kleiner Status-Hinweis unter der Zahl */
         .door-status {
             margin-top: 8px;
             font-size: 0.78rem;
@@ -159,7 +150,6 @@
             text-align: center;
         }
 
-        /* Zustand: Bereits geöffnetes Türchen */
         .door.opened {
             background-color: var(--door-open);
             border: 2px solid var(--door-border);
@@ -173,13 +163,12 @@
 
         .door.opened .door-preview {
             margin-top: 6px;
-            font-size: 0.9rem;
+            font-size: 0.85rem;
             font-weight: 700;
             text-align: center;
             overflow: hidden;
         }
 
-        /* Wackel-Animation, wenn ein noch gesperrtes Türchen angeklickt wird */
         @keyframes shake {
             0%, 100% { transform: translateX(0); }
             25%      { transform: translateX(-6px); }
@@ -241,13 +230,12 @@
 
         .modal-text {
             margin: 0 0 20px;
-            font-size: 1.15rem;
+            font-size: 1.05rem;
             line-height: 1.55;
-            min-height: 1.5em;
         }
 
         .modal-link {
-            display: none;
+            display: inline-block;
             margin-bottom: 18px;
             padding: 10px 18px;
             background: var(--door-border);
@@ -273,7 +261,6 @@
             background: #cbd5e1;
         }
 
-        /* Smartphone-Feinanpassung */
         @media (max-width: 500px) {
             header h1 { font-size: 1.6rem; }
             .calendar-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
@@ -282,9 +269,6 @@
 </head>
 <body>
 
-    <!-- =======================================================================
-         ABSCHNITT B: HTML-STRUKTUR (KOPFBEREICH, RASTER & POPUP-MODAL)
-         ======================================================================= -->
     <header>
         <h1>Digitaler Adventskalender</h1>
         <p id="status-info">Klicke auf das heutige Türchen, um deine Überraschung zu öffnen.</p>
@@ -303,47 +287,42 @@
         </div>
     </div>
 
-    <!-- =======================================================================
-         ABSCHNITT C: INHALTE DER 24 TÜRCHEN (DEKLARATIVER DATENSPEICHER)
-         -----------------------------------------------------------------------
-         Format: Tag | Überschrift | Nachricht | Optionaler Link (URL)
-         Hinter Türchen 1 steht "Indien", alle übrigen Türchen (2–24) sind leer.
-         ======================================================================= -->
+    <!-- =========================================================================
+         ABSCHNITT C: KALENDER-DATEN (DEKLARATIVE INHALTS-DEFINITION)
+         Hinter Türchen 1 steht "Indien", alle anderen Türchen (2–24) sind leer.
+         ========================================================================= -->
     <script type="text/plain" id="kalender-daten">
-1  | Indien | |
-2  | | |
-3  | | |
-4  | | |
-5  | | |
-6  | | |
-7  | | |
-8  | | |
-9  | | |
-10 | | |
-11 | | |
-12 | | |
-13 | | |
-14 | | |
-15 | | |
-16 | | |
-17 | | |
-18 | | |
-19 | | |
-20 | | |
-21 | | |
-22 | | |
-23 | | |
-24 | | |
+1  | Indien |
+2  | |
+3  | |
+4  | |
+5  | |
+6  | |
+7  | |
+8  | |
+9  | |
+10 | |
+11 | |
+12 | |
+13 | |
+14 | |
+15 | |
+16 | |
+17 | |
+18 | |
+19 | |
+20 | |
+21 | |
+22 | |
+23 | |
+24 | |
     </script>
 
-    <!-- =======================================================================
-         ABSCHNITT D: PROGRAMMLOGIK (VANILLA JAVASCRIPT)
-         ======================================================================= -->
+    <!-- =========================================================================
+         ABSCHNITT D: ANWENDUNGSLOGIK (JAVASCRIPT-MODUL)
+         ========================================================================= -->
     <script>
     (function () {
-        /* ---------------------------------------------------------------------
-           1. KONFIGURATION AUS CSS (:root) AUSLESEN
-           --------------------------------------------------------------------- */
         var rootStyles = getComputedStyle(document.documentElement);
 
         function leseConfig(name, standardWert) {
@@ -351,19 +330,16 @@
             return wert || standardWert;
         }
 
-        var ZIEL_MONAT  = parseInt(leseConfig("--kalender-monat", "12"), 10) || 12;
-        var TEST_MODUS  = leseConfig("--test-modus", "aus").toLowerCase() === "an";
-        var MISCHEN     = leseConfig("--mischen", "ja").toLowerCase() === "ja";
-        var STORAGE_KEY = "adventskalender_geoeffnet_v2";
+        var ZIEL_MONAT = parseInt(leseConfig("--kalender-monat", "12"), 10) || 12;
+        var TEST_MODUS = leseConfig("--test-modus", "aus").toLowerCase() === "an";
+        var MISCHEN    = leseConfig("--mischen", "ja").toLowerCase() === "ja";
+        var STORAGE_KEY = "adventskalender_geoeffnet_indien_v1";
 
         var fehlerListe = [];
 
-        /* ---------------------------------------------------------------------
-           2. DATUMSLOGIK & SPEICHERSTAND (LOCALSTORAGE)
-           --------------------------------------------------------------------- */
         var heute = new Date();
-        var aktuellerMonat = heute.getMonth() + 1; // getMonth() liefert 0–11, daher +1
-        var aktuellerTag   = heute.getDate();      // Tag im Monat (1–31)
+        var aktuellerMonat = heute.getMonth() + 1;
+        var aktuellerTag   = heute.getDate();
 
         if (TEST_MODUS) {
             document.getElementById("status-info").textContent =
@@ -387,16 +363,11 @@
         function speichereGeoeffneteTueren(statusObjekt) {
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(statusObjekt));
-            } catch (e) {
-                // Ignorieren, falls LocalStorage gesperrt ist
-            }
+            } catch (e) {}
         }
 
         var geoeffneteTueren = ladeGeoeffneteTueren();
 
-        /* ---------------------------------------------------------------------
-           3. DATEN-PARSER (LIEST DIE 24 TÜRCHEN AUS DEM SCRIPT-BLOCK)
-           --------------------------------------------------------------------- */
         var tuerenMap = {};
         var rohText = document.getElementById("kalender-daten").textContent;
 
@@ -429,9 +400,6 @@
             tuerenListe.push(tuerenMap[d]);
         }
 
-        /* ---------------------------------------------------------------------
-           4. ZUFÄLLIGES MISCHEN DER TÜRCHEN (FISHER-YATES-ALGORITHMUS)
-           --------------------------------------------------------------------- */
         if (MISCHEN) {
             for (var i = tuerenListe.length - 1; i > 0; i--) {
                 var j = Math.floor(Math.random() * (i + 1));
@@ -441,9 +409,6 @@
             }
         }
 
-        /* ---------------------------------------------------------------------
-           5. MODAL-STEUERUNG (POPUP FÜR DEN INHALT EINES TÜRCHENS)
-           --------------------------------------------------------------------- */
         var modalEl      = document.getElementById("modal");
         var modalDayEl   = document.getElementById("modal-day");
         var modalTitleEl = document.getElementById("modal-title");
@@ -480,9 +445,6 @@
             if (event.key === "Escape") schliesseModal();
         });
 
-        /* ---------------------------------------------------------------------
-           6. DOM-RENDERING: ALLE 24 TÜRCHEN IM RASTER AUFBAUEN
-           --------------------------------------------------------------------- */
         var grid = document.getElementById("grid");
 
         function renderTuerInhalt(kachel, daten, istOffen) {
@@ -492,7 +454,7 @@
 
                 var nr = document.createElement("div");
                 nr.className = "door-number";
-                nr.textContent = daten.tag;
+                nr.textContent = "★ " + daten.tag;
                 kachel.appendChild(nr);
 
                 if (daten.titel) {
@@ -544,9 +506,6 @@
             grid.appendChild(kachel);
         });
 
-        /* ---------------------------------------------------------------------
-           7. FEHLERAUSGABE IM KOPFBEREICH AKTUALISIEREN
-           --------------------------------------------------------------------- */
         document.getElementById("fehler").textContent = fehlerListe.join(" ");
     })();
     </script>
