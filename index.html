@@ -6,56 +6,49 @@
     <title>Digitaler Adventskalender – Projektdokumentation</title>
 
     <!-- =========================================================================
-         PROJEKTDOKUMENTATION: DIGITALER ADVENTSKALENDER (3D-FLIP & DOKUMENTATION)
+         PROJEKTDOKUMENTATION: DIGITALER ADVENTSKALENDER (SINGLE-FILE-ARCHITEKTUR)
          =========================================================================
          1. BESCHREIBUNG & ZIELSETZUNG:
-            Diese Webanwendung realisiert einen interaktiven digitalen Adventskalender
-            mit 24 Türchen für den Monat Dezember in geordneter Reihenfolge (1 bis 24).
-            Beim Anklicken eines freigeschalteten Türchens dreht sich dieses per
-            CSS-3D-Transformation um die eigene Achse (Flip-Animation) und gibt
-            den dahinterliegenden Inhalt frei.
+            Diese Webanwendung realisiert einen interaktiven Adventskalender mit
+            24 geordneten Türchen (1 bis 24). Struktur, Design, Konfiguration,
+            Inhalte und Logik sind wartungsfreundlich in einer einzigen HTML-Datei
+            gekapselt.
 
-         2. TECHNOLOGIE-STACK:
-            - HTML5: Semantische Struktur mit fest verankerten 24 Türchen-Containern.
-            - CSS3:  CSS Custom Properties (:root) zur zentralen Steuerung,
-                     CSS Grid für das responsive Layout sowie 3D-Perspektive
-                     (perspective, transform-style: preserve-3d, rotateY) für
-                     realistisches Drehen der Türchen.
-            - Vanilla JavaScript: Datumsprüfung für Dezember, Verwaltung der
-              Türchen-Inhalte, 3D-Flip-Auslösung und Speicherung im LocalStorage.
+         2. BESONDERE INTERAKTIONS- & ÖFFNUNGSLOGIK:
+            - Jedes Türchen lässt sich jederzeit anklicken und reagiert sofort mit
+              einer 3D-Drehanimation.
+            - Ob ein Türchen dauerhaft geöffnet werden kann, hängt ausschließlich
+              von seiner Befüllung im Daten-Objekt (TUEREN_DATEN) ab:
+              * Befüllte Türchen (aktuell Türchen 1: "Indien") drehen sich um 180°,
+                bleiben auf der Rückseite geöffnet und zeigen zusätzlich das
+                Detail-Modal (Popup) an. Ein erneuter Klick dreht es wieder zu.
+              * Unbefüllte / verschlossene Türchen (2 bis 24) drehen sich bei jedem
+                Klick einmal komplett um 360° um die eigene Achse und landen wieder
+                auf ihrer verschlossenen Vorderseite.
 
          3. AUFBAU DER DATEI:
-            - Abschnitt A (<style>):   Konfiguration (:root), Layout & 3D-Flip-Effekt.
-            - Abschnitt B (<body>):    Kopfbereich und das 24er-Kalenderraster.
-            - Abschnitt C (<script>):  Türchen-Inhalte (1 = Indien, 2-24 = leer)
-                                       und steuernde Programmlogik.
+            - Abschnitt A (<style>):   Konfiguration in :root, Grid, 3D-Flip & Modal.
+            - Abschnitt B (<body>):    Header, 24er-Raster, Footer & Modal-Dialog.
+            - Abschnitt C (<script>):  Deklarative Befüllung & 3D-Drehsteuerung.
          ========================================================================= -->
 
     <style>
         /* =======================================================================
            ABSCHNITT A1: GLOBALE KONFIGURATION & DESIGN-VARIABLEN (:root)
-           -----------------------------------------------------------------------
-           Zentrale Parameter zur Steuerung von Farben, Timing und Verhalten.
            ======================================================================= */
         :root {
-            /* --- Farbwelt (Weihnachtliches Design-System) --- */
             --bg-gradient-start: #0f172a;   /* Nachtblau (Hintergrund oben) */
             --bg-gradient-end:   #1e293b;   /* Schieferblau (Hintergrund unten) */
-            --door-closed:       #b91c1c;   /* Weihnachtsrot (Vorderseite der Tür) */
-            --door-closed-hover: #dc2626;   /* Helleres Rot beim Überfahren */
-            --door-open:         #fef3c7;   /* Warmes Pergament (Rückseite der Tür) */
+            --door-closed:       #b91c1c;   /* Weihnachtsrot (Vorderseite) */
+            --door-closed-hover: #dc2626;   /* Helleres Rot bei Hover */
+            --door-open:         #fef3c7;   /* Warmes Pergament (Rückseite) */
             --door-border:       #f59e0b;   /* Goldener Rahmen */
             --text-light:        #f8fafc;   /* Helle Schriftfarbe */
             --text-dark:         #1e293b;   /* Dunkle Schriftfarbe */
-
-            /* --- Kalender-Logik & Animations-Parameter --- */
-            --kalender-monat:    12;        /* Zielmonat: 12 = Dezember */
-            --test-modus:        "aus";     /* "an" = alle 24 Türchen testbar | "aus" = echte Datumssperre */
-            --flip-dauer:        0.75s;     /* Dauer der 3D-Drehung beim Öffnen */
         }
 
         /* =======================================================================
-           ABSCHNITT A2: BASIS-STYLING & KOPFBEREICH
+           ABSCHNITT A2: BASIS-STYLING & LAYOUT
            ======================================================================= */
         * {
             box-sizing: border-box;
@@ -66,8 +59,10 @@
             background: linear-gradient(135deg, var(--bg-gradient-start), var(--bg-gradient-end));
             color: var(--text-light);
             margin: 0;
-            padding: 32px 20px 60px;
+            padding: 32px 20px 48px;
             min-height: 100vh;
+            display: flex;
+            flex-direction: column;
         }
 
         header {
@@ -78,7 +73,7 @@
 
         header h1 {
             margin: 0 0 8px;
-            font-size: 2.2rem;
+            font-size: 2.1rem;
             color: var(--door-border);
             letter-spacing: 0.5px;
         }
@@ -90,78 +85,76 @@
         }
 
         /* =======================================================================
-           ABSCHNITT A3: RESPONSIVES KALENDER-RASTER & 3D-FLIP-ANIMATION
-           -----------------------------------------------------------------------
-           Jedes Türchen besteht aus einem äußeren 3D-Container (.door), einer
-           drehbaren Innenkarte (.door-inner) sowie Vorderseite (.door-front)
-           und Rückseite (.door-back).
+           ABSCHNITT A3: RESPONSIVES 24ER-RASTER & 3D-DREHMECHANIK
            ======================================================================= */
         .calendar-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 18px;
+            gap: 16px;
             max-width: 1100px;
+            width: 100%;
             margin: 0 auto;
         }
 
-        /* Äußerer Container mit 3D-Perspektive */
+        /* Äußerer 3D-Perspektiv-Container für jede Kachel */
         .door {
             aspect-ratio: 1 / 1;
-            perspective: 1000px; /* Erzeugt die räumliche Tiefe für die Drehung */
+            perspective: 1000px;
             cursor: pointer;
             user-select: none;
             -webkit-tap-highlight-color: transparent;
         }
 
-        /* Drehbares Element (Vorder- + Rückseite) */
+        /* Innerer Drehkörper: übernimmt alle Rotationen (0°, 180°, 360°) */
         .door-inner {
             position: relative;
             width: 100%;
             height: 100%;
-            transition: transform var(--flip-dauer) cubic-bezier(0.4, 0.2, 0.2, 1);
-            transform-style: preserve-3d; /* Erhält 3D-Position der Kind-Elemente */
-            border-radius: 14px;
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+            transition: transform 0.65s cubic-bezier(0.4, 0.2, 0.2, 1);
+            transform-style: preserve-3d;
         }
 
-        /* Hover-Effekt für noch geschlossene Türchen */
-        .door:not(.opened):hover .door-inner {
-            transform: translateY(-4px) scale(1.02);
-        }
-
-        .door:not(.opened):hover .door-front {
-            background-color: var(--door-closed-hover);
-        }
-
-        /* Zustand: Geöffnetes Türchen (180-Grad-Drehung um die Y-Achse) */
-        .door.opened .door-inner {
+        /* Zustand 1: Dauerhaft geöffnetes (befülltes) Türchen -> 180 Grad */
+        .door.is-open .door-inner {
             transform: rotateY(180deg);
         }
 
-        /* Gemeinsame Eigenschaften von Vorder- und Rückseite */
+        /* Zustand 2: Komplette 360°-Drehung für verschlossene/unbefüllte Türchen */
+        @keyframes spin360 {
+            0%   { transform: rotateY(0deg); }
+            100% { transform: rotateY(360deg); }
+        }
+
+        .door.spin-360 .door-inner {
+            animation: spin360 0.7s cubic-bezier(0.4, 0.2, 0.2, 1);
+        }
+
+        /* Gemeinsame Basis für Vorder- und Rückseite */
         .door-front,
         .door-back {
             position: absolute;
             inset: 0;
-            width: 100%;
-            height: 100%;
             border-radius: 14px;
-            backface-visibility: hidden; /* Verbirgt die jeweilige Rückseite beim Drehen */
-            -webkit-backface-visibility: hidden;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             padding: 14px;
-            text-align: center;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
         }
 
-        /* Vorderseite: Geschlossene rote Tür mit Zahl */
+        /* Vorderseite (Weihnachtsrot mit Goldrahmen) */
         .door-front {
             background-color: var(--door-closed);
             border: 2px dashed var(--door-border);
             color: var(--text-light);
-            transition: background-color 0.2s ease;
+            transition: background-color 0.2s ease, transform 0.2s ease;
+        }
+
+        .door:hover .door-front {
+            background-color: var(--door-closed-hover);
         }
 
         .door-number {
@@ -170,48 +163,116 @@
             line-height: 1;
         }
 
-        .door-status {
+        .door-hint {
             margin-top: 8px;
-            font-size: 0.78rem;
+            font-size: 0.76rem;
             opacity: 0.85;
+            text-align: center;
         }
 
-        /* Rückseite: Um 180 Grad vorgedreht, wird beim Flip sichtbar */
+        /* Rückseite (Warmes Pergament, um 180° vorgedreht) */
         .door-back {
             background-color: var(--door-open);
             border: 2px solid var(--door-border);
             color: var(--text-dark);
             transform: rotateY(180deg);
+            text-align: center;
         }
 
         .door-back-day {
-            position: absolute;
-            top: 10px;
-            left: 12px;
-            font-size: 0.85rem;
-            font-weight: 800;
+            font-size: 0.9rem;
+            font-weight: 700;
             color: var(--door-closed);
+            margin-bottom: 6px;
         }
 
         .door-back-content {
-            font-size: 1.35rem;
+            font-size: 1.15rem;
             font-weight: 800;
             color: var(--text-dark);
             word-break: break-word;
         }
 
-        /* Wackel-Animation bei Klick auf ein noch gesperrtes Türchen */
-        @keyframes shake {
-            0%, 100% { transform: translateX(0); }
-            25%      { transform: translateX(-6px); }
-            50%      { transform: translateX(6px); }
-            75%      { transform: translateX(-4px); }
-        }
-        .door.locked-shake {
-            animation: shake 0.35s ease;
+        /* =======================================================================
+           ABSCHNITT A4: MODAL-DIALOG & PROJEKT-FUSSNOTE
+           ======================================================================= */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 100;
         }
 
-        /* Smartphone-Feinanpassung */
+        .modal-backdrop.active {
+            display: flex;
+        }
+
+        .modal-card {
+            background: #ffffff;
+            color: var(--text-dark);
+            max-width: 440px;
+            width: 100%;
+            border-radius: 16px;
+            padding: 28px 24px;
+            border: 3px solid var(--door-border);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+            text-align: center;
+        }
+
+        .modal-badge {
+            display: inline-block;
+            background: var(--door-closed);
+            color: #fff;
+            font-weight: 700;
+            font-size: 0.85rem;
+            padding: 4px 14px;
+            border-radius: 999px;
+            margin-bottom: 12px;
+        }
+
+        .modal-title {
+            margin: 0 0 12px;
+            font-size: 1.65rem;
+            color: var(--door-closed);
+        }
+
+        .modal-text {
+            margin: 0 0 20px;
+            font-size: 1rem;
+            line-height: 1.5;
+            color: #475569;
+        }
+
+        .modal-close {
+            display: block;
+            width: 100%;
+            padding: 11px;
+            border: none;
+            border-radius: 8px;
+            background: #e2e8f0;
+            color: var(--text-dark);
+            font-weight: 700;
+            font-size: 0.95rem;
+            cursor: pointer;
+        }
+
+        .modal-close:hover {
+            background: #cbd5e1;
+        }
+
+        footer {
+            margin-top: auto;
+            padding-top: 36px;
+            text-align: center;
+            font-size: 0.85rem;
+            color: #94a3b8;
+        }
+
         @media (max-width: 500px) {
             header h1 { font-size: 1.6rem; }
             .calendar-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
@@ -220,74 +281,39 @@
 </head>
 <body>
 
-    <!-- =======================================================================
-         ABSCHNITT B1: KOPFBEREICH
-         ======================================================================= -->
     <header>
         <h1>Digitaler Adventskalender</h1>
-        <p id="status-info">Klicke auf das heutige Türchen, um es umzudrehen.</p>
+        <p id="status-info">Klicke auf ein Türchen, um es zu drehen und zu prüfen, ob sich dahinter etwas verbirgt.</p>
     </header>
 
-    <!-- =======================================================================
-         ABSCHNITT B2: KALENDER-RASTER (24 FEST GEORDNETE TÜRCHEN: 1 BIS 24)
-         -----------------------------------------------------------------------
-         Jedes Türchen besitzt eine Vorderseite (.door-front) und eine um
-         180 Grad gedrehte Rückseite (.door-back). Der Randomizer ist deaktiviert;
-         die Reihenfolge entspricht streng den Tagen 1 bis 24.
-         ======================================================================= -->
-    <main class="calendar-grid" id="grid">
-        <div class="door" data-day="1" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">1</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">1</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="2" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">2</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">2</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="3" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">3</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">3</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="4" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">4</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">4</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="5" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">5</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">5</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="6" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">6</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">6</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="7" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">7</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">7</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="8" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">8</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">8</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="9" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">9</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">9</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="10" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">10</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">10</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="11" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">11</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">11</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="12" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">12</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">12</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="13" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">13</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">13</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="14" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">14</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">14</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="15" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">15</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">15</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="16" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">16</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">16</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="17" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">17</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">17</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="18" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">18</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">18</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="19" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">19</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">19</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="20" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">20</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">20</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="21" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">21</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">21</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="22" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">22</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">22</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="23" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">23</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">23</span><span class="door-back-content"></span></div></div></div>
-        <div class="door" data-day="24" role="button" tabindex="0"><div class="door-inner"><div class="door-front"><span class="door-number">24</span><span class="door-status">Laden...</span></div><div class="door-back"><span class="door-back-day">24</span><span class="door-back-content"></span></div></div></div>
-    </main>
+    <!-- Raster-Container: Alle 24 Türchen (geordnet von 1 bis 24) -->
+    <main class="calendar-grid" id="grid"></main>
 
-    <!-- =======================================================================
-         ABSCHNITT C: PROGRAMMLOGIK & DATENPFLEGE (JAVASCRIPT)
-         ======================================================================= -->
+    <!-- Fußnote am unteren Seitenrand -->
+    <footer id="page-footer">
+        Projektdokumentation: Interaktiver Adventskalender &bull; Öffnungsstatus richtet sich nach der Befüllung der Türchen.
+    </footer>
+
+    <!-- Modal-Dialog für befüllte Türchen -->
+    <div class="modal-backdrop" id="modal">
+        <div class="modal-card">
+            <span class="modal-badge" id="modal-day">1. Dezember</span>
+            <h2 class="modal-title" id="modal-title">Inhalt</h2>
+            <p class="modal-text" id="modal-text">Überraschung hinter diesem Türchen.</p>
+            <button class="modal-close" id="modal-close">Schließen</button>
+        </div>
+    </div>
+
     <script>
     (function () {
-        /* ---------------------------------------------------------------------
-           1. KONFIGURATION AUS CSS (:root) AUSLESEN
-           --------------------------------------------------------------------- */
-        var rootStyles = getComputedStyle(document.documentElement);
-
-        function leseConfig(name, standardWert) {
-            var wert = rootStyles.getPropertyValue(name).trim().replace(/^["']|["']$/g, "");
-            return wert || standardWert;
-        }
-
-        var ZIEL_MONAT  = parseInt(leseConfig("--kalender-monat", "12"), 10) || 12;
-        var TEST_MODUS  = leseConfig("--test-modus", "aus").toLowerCase() === "an";
-        var STORAGE_KEY = "adventskalender_flip_v1";
-
-        /* ---------------------------------------------------------------------
-           2. INHALTE DER 24 TÜRCHEN
+        /* =====================================================================
+           ABSCHNITT C1: DEKLARATIVE TÜRCHEN-BEFÜLLUNG (1 BIS 24)
            ---------------------------------------------------------------------
-           Nur hinter Türchen 1 befindet sich ein Inhalt ("Indien").
-           Alle übrigen Türchen (2 bis 24) sind bewusst leer gehalten.
-           --------------------------------------------------------------------- */
-        var TUEREN_INHALTE = {
+           Nur Türchen mit einem nicht-leeren Eintrag gelten als "befüllt" und
+           bleiben beim Klick auf der Rückseite (180°) geöffnet.
+           Alle leeren Türchen ("") sind verschlossen und drehen sich um 360°.
+           ===================================================================== */
+        var TUEREN_DATEN = {
             1:  "Indien",
             2:  "",
             3:  "",
@@ -314,25 +340,12 @@
             24: ""
         };
 
-        /* ---------------------------------------------------------------------
-           3. DATUMSPRÜFUNG & SPEICHERSTAND (LOCALSTORAGE)
-           --------------------------------------------------------------------- */
-        var heute = new Date();
-        var aktuellerMonat = heute.getMonth() + 1;
-        var aktuellerTag   = heute.getDate();
+        var STORAGE_KEY = "adventskalender_offen_v9";
 
-        if (TEST_MODUS) {
-            document.getElementById("status-info").textContent =
-                "Testmodus aktiv: Alle 24 Türchen lassen sich sofort umdrehen.";
-        }
-
-        function darfOeffnen(tag) {
-            if (TEST_MODUS) return true;
-            if (aktuellerMonat !== ZIEL_MONAT) return false;
-            return tag <= aktuellerTag;
-        }
-
-        function ladeGeoeffneteTueren() {
+        /* =====================================================================
+           ABSCHNITT C2: LOCALSTORAGE-HILFSFUNKTIONEN
+           ===================================================================== */
+        function ladeStatus() {
             try {
                 return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
             } catch (e) {
@@ -340,53 +353,128 @@
             }
         }
 
-        function speichereGeoeffneteTueren(statusObjekt) {
+        function speichereStatus(status) {
             try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(statusObjekt));
-            } catch (e) {}
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(status));
+            } catch (e) {
+                /* Fallback, falls Speicher im Browser deaktiviert ist */
+            }
         }
 
-        var geoeffneteTueren = ladeGeoeffneteTueren();
+        var offeneTueren = ladeStatus();
 
-        /* ---------------------------------------------------------------------
-           4. INITIALISIERUNG ALLER 24 TÜRCHEN & 3D-FLIP-INTERAKTION
-           --------------------------------------------------------------------- */
-        var kacheln = document.querySelectorAll(".door");
+        /* =====================================================================
+           ABSCHNITT C3: MODAL-STEUERUNG
+           ===================================================================== */
+        var modalEl      = document.getElementById("modal");
+        var modalDayEl   = document.getElementById("modal-day");
+        var modalTitleEl = document.getElementById("modal-title");
+        var modalTextEl  = document.getElementById("modal-text");
 
-        kacheln.forEach(function (kachel) {
-            var tag = parseInt(kachel.getAttribute("data-day"), 10);
-            var statusEl = kachel.querySelector(".door-status");
-            var backContentEl = kachel.querySelector(".door-back-content");
+        function oeffneModal(tag, inhalt) {
+            modalDayEl.textContent   = tag + ". Dezember";
+            modalTitleEl.textContent = inhalt;
+            modalTextEl.textContent  = "Hinter Türchen " + tag + " verbirgt sich: " + inhalt;
+            modalEl.classList.add("active");
+        }
 
-            // Rückseite mit dem hinterlegten Text befüllen (bei 1: "Indien", sonst leer)
-            backContentEl.textContent = TUEREN_INHALTE[tag] || "";
+        function schliesseModal() {
+            modalEl.classList.remove("active");
+        }
 
-            // Bereits früher geöffnete Türchen direkt umgedreht darstellen
-            if (geoeffneteTueren[tag]) {
-                kachel.classList.add("opened");
-                statusEl.textContent = "Geöffnet";
-            } else {
-                statusEl.textContent = darfOeffnen(tag) ? "Bereit zum Drehen" : "Noch verschlossen";
-            }
-
-            // Klick-Event: Dreht das Türchen um 180 Grad um, falls erlaubt
-            kachel.addEventListener("click", function () {
-                if (!darfOeffnen(tag)) {
-                    kachel.classList.remove("locked-shake");
-                    void kachel.offsetWidth;
-                    kachel.classList.add("locked-shake");
-                    return;
-                }
-
-                // Klasse .opened löst die CSS-3D-Drehung (rotateY(180deg)) aus
-                if (!kachel.classList.contains("opened")) {
-                    kachel.classList.add("opened");
-                    statusEl.textContent = "Geöffnet";
-                    geoeffneteTueren[tag] = true;
-                    speichereGeoeffneteTueren(geoeffneteTueren);
-                }
-            });
+        document.getElementById("modal-close").addEventListener("click", schliesseModal);
+        modalEl.addEventListener("click", function (event) {
+            if (event.target === modalEl) schliesseModal();
         });
+        document.addEventListener("keydown", function (event) {
+            if (event.key === "Escape") schliesseModal();
+        });
+
+        /* =====================================================================
+           ABSCHNITT C4: DOM-AUFBAU & 3D-DREHLOGIK (1 BIS 24 GEORDNET)
+           ===================================================================== */
+        var grid = document.getElementById("grid");
+
+        for (var tag = 1; tag <= 24; tag++) {
+            (function (aktuellerTag) {
+                var inhalt = (TUEREN_DATEN[aktuellerTag] || "").trim();
+                var istBefuellt = inhalt.length > 0;
+
+                /* Äußerer Container */
+                var door = document.createElement("div");
+                door.className = "door";
+                door.setAttribute("role", "button");
+                door.setAttribute("tabindex", "0");
+
+                /* Innerer 3D-Drehkörper */
+                var inner = document.createElement("div");
+                inner.className = "door-inner";
+
+                /* Vorderseite */
+                var front = document.createElement("div");
+                front.className = "door-front";
+
+                var numEl = document.createElement("div");
+                numEl.className = "door-number";
+                numEl.textContent = aktuellerTag;
+
+                var hintEl = document.createElement("div");
+                hintEl.className = "door-hint";
+                hintEl.textContent = "Türchen " + aktuellerTag;
+
+                front.appendChild(numEl);
+                front.appendChild(hintEl);
+
+                /* Rückseite */
+                var back = document.createElement("div");
+                back.className = "door-back";
+
+                var backDayEl = document.createElement("div");
+                backDayEl.className = "door-back-day";
+                backDayEl.textContent = aktuellerTag + ". Dezember";
+
+                var backContentEl = document.createElement("div");
+                backContentEl.className = "door-back-content";
+                backContentEl.textContent = inhalt;
+
+                back.appendChild(backDayEl);
+                back.appendChild(backContentEl);
+
+                inner.appendChild(front);
+                inner.appendChild(back);
+                door.appendChild(inner);
+
+                /* Bereits geöffnete, befüllte Türchen direkt aufklappen */
+                if (istBefuellt && offeneTueren[aktuellerTag]) {
+                    door.classList.add("is-open");
+                }
+
+                /* Klick-Handler: Immer drehen! */
+                door.addEventListener("click", function () {
+                    if (istBefuellt) {
+                        /* Befülltes Türchen: 180° hin- und herdrehen */
+                        var wirdGeoeffnet = !door.classList.contains("is-open");
+                        door.classList.toggle("is-open");
+
+                        if (wirdGeoeffnet) {
+                            offeneTueren[aktuellerTag] = true;
+                            speichereStatus(offeneTueren);
+                            oeffneModal(aktuellerTag, inhalt);
+                        } else {
+                            delete offeneTueren[aktuellerTag];
+                            speichereStatus(offeneTueren);
+                        }
+                    } else {
+                        /* Verschlossenes / leeres Türchen: Immer volle 360°-Drehung */
+                        door.classList.remove("spin-360");
+                        void door.offsetWidth; /* Reflow erzwingen, damit die Animation bei jedem Klick neu startet */
+                        door.classList.add("spin-360");
+                    }
+                });
+
+                grid.appendChild(door);
+            })(tag);
+        }
     })();
     </script>
 </body>
