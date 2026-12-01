@@ -19,19 +19,22 @@
             - CSS3:  CSS Custom Properties (:root) zur zentralen Steuerung,
                      CSS Grid für das responsive Raster sowie 3D-Transforms
                      (perspective, preserve-3d, rotateY) für den Dreheffekt.
-            - Vanilla JavaScript (ES5/ES6): DOM-Generierung, Datums-Validierung,
-              LocalStorage-Persistenz und 360°/180°-Animationssteuerung.
+            - Vanilla JavaScript (ES5/ES6): DOM-Generierung, Datums-Validierung
+              und 360°/180°-Animationssteuerung.
 
          3. INTERAKTIONS- & SPERRKONZEPT:
             - Sortierung: Geordnete Reihenfolge von Türchen 1 bis 24 (kein Zufall).
-            - Öffnungsbedingung: Ein Türchen lässt sich nur dauerhaft aufklappen
-              (180°-Drehung auf die Rückseite), wenn sowohl das Dezember-Datum
-              erreicht ist ALS AUCH ein Inhalt im Daten-Objekt hinterlegt wurde
-              (aktuell ausschließlich Türchen 1: „Indien“).
-            - 360°-Drehung bei verschlossenen Türchen: Klickt man auf ein noch
-              gesperrtes oder unbefülltes Türchen (Türchen 2–24), führt es eine
-              vollständige 360°-Drehung um die eigene Achse aus und kehrt wieder
-              auf die geschlossene Vorderseite zurück.
+            - Kein LocalStorage: Bei jedem Laden der Seite entscheidet allein das
+              heutige Datum, welche Türchen geöffnet sind (z. B. am 7.12. sind die
+              Türchen 1 bis 7 geöffnet, sofern sie befüllt sind).
+            - Öffnungsbedingung: Ein Türchen lässt sich nur öffnen (180°-Drehung
+              auf die Rückseite), wenn sowohl das Dezember-Datum erreicht ist ALS
+              AUCH ein Inhalt im Daten-Objekt hinterlegt wurde. Ein geöffnetes
+              Türchen bleibt geöffnet und klappt nicht mehr zu.
+            - 360°-Drehung bei verschlossenen Türchen: Klickt man auf ein leeres
+              oder noch nicht erreichtes Türchen, führt es eine vollständige
+              360°-Drehung um die eigene Achse aus und kehrt auf die geschlossene
+              Vorderseite zurück.
             - Reduzierte UI: Auf den Türchen steht ausschließlich die Zahl (1–24);
               auf ein zusätzliches Modal-Pop-up wird bewusst verzichtet, da der
               Inhalt direkt auf der Rückseite des gedrehten Türchens erscheint.
@@ -253,7 +256,7 @@
 
     <footer>
         <span>Projektdokumentation:</span> Digitaler Adventskalender (HTML5, CSS3 3D-Transforms &amp; Vanilla JavaScript) &middot;
-        Geordnete Sortierung (1–24) &middot; 360°-Drehung bei verschlossenen Türchen &middot; Persistenz via LocalStorage.
+        Geordnete Sortierung (1–24) &middot; 360°-Drehung bei verschlossenen Türchen &middot; Öffnungsstatus richtet sich bei jedem Laden nach dem Datum.
     </footer>
 
     <!-- =========================================================================
@@ -271,9 +274,8 @@
             return wert || standardWert;
         }
 
-        var ZIEL_MONAT  = parseInt(leseConfig("--kalender-monat", "12"), 10) || 12;
-        var TEST_MODUS  = leseConfig("--test-modus", "aus").toLowerCase() === "an";
-        var STORAGE_KEY = "adventskalender_geoeffnet_v11";
+        var ZIEL_MONAT = parseInt(leseConfig("--kalender-monat", "12"), 10) || 12;
+        var TEST_MODUS = leseConfig("--test-modus", "aus").toLowerCase() === "an";
 
         /* ---------------------------------------------------------------------
            2. INHALTE DER 24 TÜRCHEN (DATEN-OBJEKT)
@@ -307,7 +309,7 @@
             21: "",
             22: "",
             23: "",
-            24: "",
+            24: ""
         };
 
         function extrahiereInhalt(wert) {
@@ -333,36 +335,21 @@
         }
 
         /* ---------------------------------------------------------------------
-           3. DATUMS- & FÜLLUNGSPRÜFUNG SOWIE SPEICHERSTAND (LOCALSTORAGE)
+           3. DATUMSPRÜFUNG (KEIN LOCALSTORAGE)
+           ---------------------------------------------------------------------
+           Bei jedem Laden entscheidet das heutige Datum, welche Türchen offen sind.
+           Beispiel: 7.12. -> Türchen 1 bis 7 sind geöffnet (sofern befüllt).
            --------------------------------------------------------------------- */
         var heute          = new Date();
         var aktuellerMonat = heute.getMonth() + 1;
         var aktuellerTag   = heute.getDate();
 
         function darfOeffnen(tag) {
-            if (!istTuerBefuellt(tag)) return false;
+            if (!istTuerBefuellt(tag)) return false;   // leer -> nie öffnen
             if (TEST_MODUS) return true;
             if (aktuellerMonat !== ZIEL_MONAT) return false;
             return tag <= aktuellerTag;
         }
-
-        function ladeGeoeffneteTueren() {
-            try {
-                return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
-            } catch (e) {
-                return {};
-            }
-        }
-
-        function speichereGeoeffneteTueren(statusObjekt) {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(statusObjekt));
-            } catch (e) {
-                // Fallback für Browser ohne LocalStorage-Zugriff
-            }
-        }
-
-        var geoeffneteTueren = ladeGeoeffneteTueren();
 
         /* ---------------------------------------------------------------------
            4. DOM-RENDERING: 24 TÜRCHEN IN GEORDNETER REIHENFOLGE (1–24)
@@ -417,18 +404,17 @@
                 inner.appendChild(back);
                 kachel.appendChild(inner);
 
-                // Bereits geöffnete und weiterhin gültige Türchen beim Laden aufklappen
-                if (geoeffneteTueren[aktuellerTuerTag] && darfOeffnen(aktuellerTuerTag)) {
+                // Beim Laden: alle erlaubten Türchen sind direkt geöffnet
+                if (darfOeffnen(aktuellerTuerTag)) {
                     kachel.classList.add("opened");
                 }
 
                 function handleAktivierung() {
                     if (darfOeffnen(aktuellerTuerTag)) {
-                        var istJetztOffen = kachel.classList.toggle("opened");
-                        geoeffneteTueren[aktuellerTuerTag] = istJetztOffen;
-                        speichereGeoeffneteTueren(geoeffneteTueren);
+                        // Öffnen ist dauerhaft – kein Zuklappen
+                        kachel.classList.add("opened");
                     } else {
-                        kachel.classList.remove("opened");
+                        // Leer oder noch nicht dran -> 360°-Drehung
                         kachel.classList.remove("spin-360");
                         void kachel.offsetWidth;
                         kachel.classList.add("spin-360");
