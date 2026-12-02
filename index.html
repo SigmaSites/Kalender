@@ -221,6 +221,48 @@
                 gap: 12px;
             }
         }
+        /* =================================================================
+           7. TABLET (iPad): ALLE 24 TÜRCHEN OHNE SCROLLEN SICHTBAR
+           Hochformat: 4 Spalten x 6 Reihen | Querformat: 6 Spalten x 4 Reihen
+           Das Raster füllt genau die Bildschirmhöhe, die Türchen passen sich an.
+           ================================================================= */
+        @media (min-width: 700px) and (pointer: coarse) {
+            body {
+                height: 100vh;
+                height: 100dvh;
+                min-height: 0;
+                padding: 16px 20px max(16px, env(safe-area-inset-bottom));
+            }
+
+            header {
+                margin-bottom: 12px;
+            }
+
+            header h1 {
+                font-size: 1.8rem;
+            }
+
+            .calendar-grid {
+                flex: 1;
+                min-height: 0;
+                max-width: none;
+                gap: 12px;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                grid-template-rows:    repeat(6, minmax(0, 1fr));
+            }
+
+            .door {
+                aspect-ratio: auto;
+                min-height: 0;
+            }
+        }
+
+        @media (min-width: 700px) and (pointer: coarse) and (orientation: landscape) {
+            .calendar-grid {
+                grid-template-columns: repeat(6, minmax(0, 1fr));
+                grid-template-rows:    repeat(4, minmax(0, 1fr));
+            }
+        }
     </style>
 </head>
 <body>
